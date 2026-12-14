@@ -71,12 +71,6 @@ function Palette() {
         run: () => useUi.getState().setShortcutsOpen(true),
       },
       {
-        id: "clear-filters",
-        label: "Clear filters",
-        icon: <SparkleIcon />,
-        run: () => useUi.getState().clearFilters(),
-      },
-      {
         id: "reset",
         label: "Reset canvas (start over)",
         icon: <SparkleIcon />,

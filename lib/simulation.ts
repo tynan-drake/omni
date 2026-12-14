@@ -14,7 +14,6 @@ import {
   forceY,
   type Force,
   type ForceLink,
-  type ForceManyBody,
   type ForceX,
   type ForceY,
   type Simulation,
@@ -53,40 +52,9 @@ export type Positions = Map<
 
 type TickHandler = (positions: Positions) => void;
 
-/**
- * Live-tunable force parameters. Every field is exposed as a dial in the Orbs
- * control panel (see components/OrbDials.tsx); the defaults here are the values
- * the canvas ships with.
- */
-export interface OrbPhysics {
-  /** Node-to-node repulsion (positive; applied as a negative charge). */
-  repulsion: number;
-  /** Extra breathing room around each orb. Negative lets orbs overlap. */
-  collidePadding: number;
-  /** Retained for DialKit compatibility; hover never moves the constellation. */
-  hoverPush: number;
-  /** Rest length of influence (directional) links. */
-  linkDistance: number;
-  /** Rest length of peer links. */
-  peerDistance: number;
-  linkStrength: number;
-  peerStrength: number;
-  /** Pull toward the origin — keeps the constellation from drifting apart. */
-  gravity: number;
-  /** Velocity decay. Higher = more viscous. */
-  friction: number;
-  /** Alpha decay. Higher = settles sooner. */
-  settle: number;
-  /** Per-tick random nudge. Above 0 the field never fully comes to rest. */
-  chaos: number;
-  /** Tangential nudge around the origin — the whole field slowly swirls. */
-  orbit: number;
-}
-
-const physics: OrbPhysics = {
-  repulsion: 640,
+const physics = {
+  repulsion: 460,
   collidePadding: 10,
-  hoverPush: 30,
   linkDistance: 190,
   peerDistance: 310,
   linkStrength: 0.19,
@@ -94,9 +62,7 @@ const physics: OrbPhysics = {
   gravity: 0.034,
   friction: 0.35,
   settle: 0.08,
-  chaos: 0,
-  orbit: 0,
-};
+} as const;
 
 let sim: Simulation<SimNode, SimLink> | null = null;
 let simNodes: SimNode[] = [];
@@ -258,43 +224,11 @@ const temporalFlow: Force<SimNode, SimLink> = (alpha) => {
   }
 };
 
-/**
- * Chaos + orbit live in one custom force. Both ignore alpha so they keep
- * stirring for as long as the simulation is running — which is why enabling
- * either one also raises the resting alpha target (see alphaFloor).
- */
-const stir: Force<SimNode, SimLink> = (() => {
-  let nodes: SimNode[] = [];
-  const force = () => {
-    if (!physics.chaos && !physics.orbit) return;
-    for (const n of nodes) {
-      if (physics.chaos) {
-        n.vx = (n.vx ?? 0) + (Math.random() - 0.5) * physics.chaos;
-        n.vy = (n.vy ?? 0) + (Math.random() - 0.5) * physics.chaos;
-      }
-      if (physics.orbit) {
-        const x = n.x ?? 0;
-        const y = n.y ?? 0;
-        const d = Math.hypot(x, y) || 1;
-        n.vx = (n.vx ?? 0) + (-y / d) * physics.orbit;
-        n.vy = (n.vy ?? 0) + (x / d) * physics.orbit;
-      }
-    }
-  };
-  force.initialize = (ns: SimNode[]) => {
-    nodes = ns;
-  };
-  return force;
-})();
-
-/** Resting alpha target — nonzero whenever a never-settling force is on. */
-const alphaFloor = () => (physics.chaos || physics.orbit ? 0.06 : 0);
-
-/** Alpha target requested by a transient interaction (hover, drag). */
+/** Alpha target requested by a transient interaction (drag). */
 let interactionAlpha = 0;
 
 function applyAlphaTarget(s: Simulation<SimNode, SimLink>): void {
-  s.alphaTarget(Math.max(alphaFloor(), interactionAlpha)).restart();
+  s.alphaTarget(interactionAlpha).restart();
 }
 
 function ensureSim(): Simulation<SimNode, SimLink> {
@@ -314,7 +248,6 @@ function ensureSim(): Simulation<SimNode, SimLink> {
     )
     .force("y", forceY<SimNode>((d) => bridgeTargets.get(d.id)?.y ?? searchOrigins.get(d.id)?.y ?? 0).strength((d) => bridgeTargets.has(d.id) ? 0.65 : physics.gravity))
     .force("temporal", temporalFlow)
-    .force("stir", stir)
     .velocityDecay(physics.friction)
     .alphaDecay(physics.settle)
     .on("tick", () => {
@@ -380,8 +313,17 @@ export function setBridgeLayouts(bridges: ArtistBridge[]): void {
     const anchored = new Map([...layouts].map(([id, node]) => [id, { ...node, ...previous.get(id) }]));
     for (const [id, point] of bridgeLayoutTargets(bridge, anchored)) bridgeTargets.set(id, point);
   }
-  setPhysics({});
-  ensureSim().alpha(Math.max(ensureSim().alpha(), 0.8)).restart();
+  const s = ensureSim();
+  (s.force("x") as ForceX<SimNode> | undefined)
+    ?.x((d) => bridgeTargets.get(d.id)?.x ?? searchOrigins.get(d.id)?.x ?? 0)
+    .strength((d) => (bridgeTargets.has(d.id) ? 0.65 : physics.gravity));
+  (s.force("y") as ForceY<SimNode> | undefined)
+    ?.y((d) => bridgeTargets.get(d.id)?.y ?? searchOrigins.get(d.id)?.y ?? 0)
+    .strength((d) => (bridgeTargets.has(d.id) ? 0.65 : physics.gravity));
+  (s.force("link") as ForceLink<SimNode, SimLink> | undefined)
+    ?.distance(linkDistance)
+    .strength(linkStrength);
+  s.alpha(Math.max(s.alpha(), 0.8)).restart();
 }
 
 /**
@@ -523,6 +465,24 @@ export function animateSplitFormation({
     if (completed) onComplete();
   };
 
+  const syncPinnedPositions = () => {
+    const syncNode = (node: SimNode) => {
+      const x = node.x ?? 0;
+      const y = node.y ?? 0;
+      physicalPositions.set(node.id, {
+        x,
+        y,
+        r: node.r,
+        labelWidth: node.labelWidth,
+        labelHeight: node.labelHeight,
+        labelOffset: node.labelOffset,
+      });
+    };
+    syncNode(parent);
+    for (const { node } of children) syncNode(node);
+    publishPositions();
+  };
+
   parent.fx = origin.x;
   parent.fy = origin.y;
   for (const { node, plan } of children) {
@@ -534,6 +494,7 @@ export function animateSplitFormation({
     node.vx = 0;
     node.vy = 0;
   }
+  syncPinnedPositions();
 
   if (reducedMotion) {
     releasePins(true);
@@ -546,13 +507,18 @@ export function animateSplitFormation({
     const progress = splitTravelProgress(elapsed);
     const recoilPhase = Math.min(elapsed / SPLIT_TIMING.dropletsSettle, 1);
     const recoil = Math.sin(recoilPhase * Math.PI) * -directionSign * 8;
-    parent.fx = origin.x + recoil;
-    parent.fy = origin.y;
+    parent.x = origin.x + recoil;
+    parent.y = origin.y;
+    parent.fx = parent.x;
+    parent.fy = parent.y;
 
     for (const { node, plan } of children) {
-      node.fx = origin.x + plan.x * progress;
-      node.fy = origin.y + plan.y * progress;
+      node.x = origin.x + plan.x * progress;
+      node.y = origin.y + plan.y * progress;
+      node.fx = node.x;
+      node.fy = node.y;
     }
+    syncPinnedPositions();
 
     if (elapsed >= SPLIT_TIMING.physicsHandoff) {
       releasePins(true);
@@ -571,42 +537,6 @@ export function animateSplitFormation({
  * change is visible immediately. Accessors are re-set (rather than mutated in
  * place) because d3 caches per-node values when a force is (re)initialized.
  */
-export function setPhysics(next: Partial<OrbPhysics>): void {
-  Object.assign(physics, next);
-  const s = ensureSim();
-
-  (s.force("charge") as ForceManyBody<SimNode> | undefined)?.strength(
-    -physics.repulsion
-  );
-  (s.force("x") as ForceX<SimNode> | undefined)
-    ?.x((d) => bridgeTargets.get(d.id)?.x ?? searchOrigins.get(d.id)?.x ?? 0)
-    .strength((d) => (bridgeTargets.has(d.id) ? 0.65 : physics.gravity));
-  (s.force("y") as ForceY<SimNode> | undefined)?.y((d) => bridgeTargets.get(d.id)?.y ?? searchOrigins.get(d.id)?.y ?? 0).strength((d) => bridgeTargets.has(d.id) ? 0.65 : physics.gravity);
-  (s.force("link") as ForceLink<SimNode, SimLink> | undefined)
-    ?.distance(linkDistance)
-    .strength(linkStrength);
-  collide.radius(collideRadius);
-
-  s.velocityDecay(physics.friction).alphaDecay(physics.settle);
-  s.alpha(Math.max(s.alpha(), 0.3));
-  applyAlphaTarget(s);
-}
-
-/** Keep the simulation's reserved label footprint in sync with DialKit. */
-export function setLabelLayout(next: Partial<LabelLayout>): void {
-  Object.assign(labelLayout, next);
-  for (const node of simNodes) {
-    Object.assign(node, createOrbLayout(node.r, node.name, node.hasEra, labelLayout));
-  }
-  const s = ensureSim();
-  s.alpha(Math.max(s.alpha(), 0.32)).restart();
-}
-
-/** Hover is visual-only: it must not disturb neighboring orb positions. */
-export function setHovered(id: number | null): void {
-  void id;
-}
-
 export function dragNode(id: number, x: number, y: number): void {
   const n = simNodes.find((n) => n.id === id);
   if (!n) return;
@@ -624,23 +554,6 @@ export function endDrag(id: number): void {
   }
   interactionAlpha = 0;
   applyAlphaTarget(ensureSim());
-}
-
-/** Fling every orb to a fresh random position — a new arrangement to judge. */
-export function scatter(spread = 260): void {
-  for (const n of simNodes) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = Math.random() * spread;
-    n.x = Math.cos(angle) * dist;
-    n.y = Math.sin(angle) * dist;
-    n.vx = 0;
-    n.vy = 0;
-  }
-  kick(1);
-}
-
-export function kick(alpha = 0.5): void {
-  ensureSim().alpha(alpha).restart();
 }
 
 export function resetSimulation(): void {

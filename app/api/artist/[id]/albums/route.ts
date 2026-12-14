@@ -22,7 +22,9 @@ export async function GET(
         releaseDate: album.release_date ?? "",
         type: album.record_type ?? "album",
       }));
-    return NextResponse.json(albums);
+    return NextResponse.json(albums, {
+      headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" },
+    });
   } catch (error) {
     console.warn(`[Artist albums: ${id}]`, error);
     return NextResponse.json({ error: "album lookup failed" }, { status: 502 });

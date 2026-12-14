@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
-import { Retune } from "retune";
 import "./globals.css";
 import "./panels.css";
 import "./library-effects.css";
@@ -38,9 +37,12 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${brunoAce.variable}`}
     >
+      <head>
+        <link rel="preconnect" href="https://cdn-images.dzcdn.net" />
+        <link rel="dns-prefetch" href="https://cdn-images.dzcdn.net" />
+      </head>
       <body className="[&_.glass]:border-0! [&_.glass]:border-none!">
         {children}
-        <Retune />
       </body>
     </html>
   );

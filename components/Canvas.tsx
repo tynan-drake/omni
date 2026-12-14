@@ -12,8 +12,10 @@ import { select } from "d3-selection";
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from "d3-zoom";
 import "d3-transition";
 import {
+  computeOrbNudge,
   publishScale,
   registerCanvasController,
+  springCameraEase,
   VIEWPORT_INSET,
   ZOOM_MAX,
   ZOOM_MIN,
@@ -39,13 +41,11 @@ import {
   SPLIT_TIMING,
 } from "@/lib/split-formation";
 import { orbSize, useGraph } from "@/store/graph";
-import { useOrbDials } from "@/store/orb-dials";
-import { nodeMatchesFilter, useUi } from "@/store/ui";
-import { Orb } from "./Orb";
+import { useUi } from "@/store/ui";
+import { Orb, ORB_SIZE_SCALE } from "./Orb";
 import { EdgeLayer } from "./EdgeLayer";
-import MitosisSurface from "./MitosisSurface";
 import DiscoveryLens from "./DiscoveryLens";
-import GooeyMitosisSurface from "./GooeyMitosisSurface";
+import MitosisSurface from "./MitosisSurface";
 
 export default function Canvas() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -53,6 +53,7 @@ export default function Canvas() {
   const gRef = useRef<SVGGElement>(null);
   const transformRef = useRef<ZoomTransform>(zoomIdentity);
   const zoomRef = useRef<ZoomBehavior<HTMLDivElement, unknown> | null>(null);
+  const reframeAfterSplitRef = useRef<((ids: number[]) => void) | null>(null);
   const marqueeRef = useRef<{
     start: { x: number; y: number };
     current: { x: number; y: number };
@@ -78,14 +79,10 @@ export default function Canvas() {
   const activeBridge = useGraph((s) =>
     s.activeBridgeId ? s.bridges[s.activeBridgeId] : null
   );
-  const filter = useUi((s) => s.filter);
   const canvasTool = useUi((s) => s.canvasTool);
   const discoveryOpen = useUi((s) => s.discoveryOpen);
   const expanding = useUi((s) => s.expanding);
   const splitFormation = useUi((s) => s.splitFormation);
-  const sizeScale = useOrbDials((s) => s.sizeScale);
-  const epoch = useOrbDials((s) => s.epoch);
-  const mitosisRenderer = useOrbDials((s) => s.mitosisRenderer);
   const activeNodeIds = useMemo(
     () => new Set(activeBridge?.nodeIds ?? []),
     [activeBridge]
@@ -103,12 +100,15 @@ export default function Canvas() {
   const highlightedRole = legendRole && lineageRoles[legendRole] ? legendRole : null;
   const highlightedIds = highlightedRole ? legendMembers[highlightedRole] : null;
   const legendButtonClass = "bg-(--surface) backdrop-blur-lg pointer-events-auto min-h-11 shrink-0 cursor-pointer rounded-2xl border-0 border-none px-3 text-xs! shadow-sm transition-[background-color,opacity] duration-150 hover:bg-white/10 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current aria-pressed:bg-white/15 aria-pressed:underline aria-pressed:underline-offset-4 motion-reduce:transition-none";
+  const splitFormationId = splitFormation?.id ?? null;
+  const splitChildIds = splitFormation?.childIds;
+  const splitDirection = splitFormation?.direction ?? null;
   const splitPlans = useMemo(
     () =>
-      splitFormation
-        ? makeSplitBudPlans(splitFormation.childIds, splitFormation.direction)
+      splitFormationId !== null && splitChildIds && splitDirection
+        ? makeSplitBudPlans(splitChildIds, splitDirection)
         : [],
-    [splitFormation]
+    [splitFormationId, splitChildIds, splitDirection]
   );
   const splitPlansById = useMemo(
     () => new Map(splitPlans.map((plan) => [plan.id, plan])),
@@ -116,10 +116,10 @@ export default function Canvas() {
   );
   const mitosisChildren = useMemo(
     () =>
-      (splitFormation?.childIds ?? [])
+      (splitChildIds ?? [])
         .map((id) => nodes[id])
         .filter((node): node is NonNullable<typeof node> => Boolean(node)),
-    [nodes, splitFormation?.childIds]
+    [nodes, splitChildIds]
   );
 
   // --- zoom / pan ---------------------------------------------------------
@@ -204,9 +204,46 @@ export default function Canvas() {
     };
     applyInitialCenter();
 
-    const fit = (onlyIds?: number[]) => {
+    const prefersReducedMotion = () =>
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /** Smoothly glide the viewport with a critically-damped spring curve. */
+    const glideTo = (
+      getTarget: () => ZoomTransform | null,
+      durationMs: number,
+      ease: (t: number) => number = springCameraEase
+    ) => {
+      cancelSearchFlight?.();
+      sel.interrupt();
+      const start = transformRef.current;
+      const initialTarget = getTarget();
+      if (!initialTarget) return;
+      if (prefersReducedMotion() || durationMs <= 0) {
+        sel.call(behavior.transform, initialTarget);
+        return;
+      }
+      sel
+        .transition()
+        .duration(durationMs)
+        .tween("camera-glide", () => (rawProgress) => {
+          const target = getTarget() ?? initialTarget;
+          const p = ease(rawProgress);
+          const next = zoomIdentity
+            .translate(
+              start.x + (target.x - start.x) * p,
+              start.y + (target.y - start.y) * p
+            )
+            .scale(start.k + (target.k - start.k) * p);
+          sel.property("__zoom", next);
+          applyTransform(next);
+        });
+    };
+
+    const computeFitTransform = (onlyIds?: number[], maxScale = 1.4): ZoomTransform | null => {
       const positions = getPositions();
-      if (!positions.size) return;
+      if (!positions.size) return null;
       const allowed = onlyIds ? new Set(onlyIds) : null;
       let minX = Infinity,
         minY = Infinity,
@@ -220,7 +257,7 @@ export default function Canvas() {
         maxX = Math.max(maxX, p.x + halfWidth);
         maxY = Math.max(maxY, p.y + p.r + p.labelOffset + p.labelHeight + 8);
       }
-      if (!Number.isFinite(minX)) return;
+      if (!Number.isFinite(minX)) return null;
       const { width, height } = container.getBoundingClientRect();
       const availW = width - VIEWPORT_INSET.left - VIEWPORT_INSET.right;
       const availH = height - VIEWPORT_INSET.top - VIEWPORT_INSET.bottom;
@@ -228,24 +265,61 @@ export default function Canvas() {
       const bh = Math.max(maxY - minY, 1);
       const k = Math.min(
         Math.max(Math.min(availW / bw, availH / bh) * 0.9, ZOOM_MIN),
-        1.4
+        maxScale
       );
       const cx = (minX + maxX) / 2;
       const cy = (minY + maxY) / 2;
       const c = viewCentre();
-      const t = zoomIdentity.translate(c.x - k * cx, c.y - k * cy).scale(k);
-      sel.transition().duration(650).call(behavior.transform, t);
+      return zoomIdentity.translate(c.x - k * cx, c.y - k * cy).scale(k);
+    };
+
+    const fit = (onlyIds?: number[]) => {
+      glideTo(() => computeFitTransform(onlyIds), 920);
     };
     const fitAll = () => fit();
     const fitNodes = (ids: number[]) => fit(ids);
 
+    reframeAfterSplitRef.current = (familyIds: number[]) => {
+      // Follow the live settling physics gently so the newly expanded family
+      // and surrounding canvas reframe cleanly without snapping.
+      const startK = transformRef.current.k;
+      const maxScale = Math.min(Math.max(startK, 1.05), 1.25);
+      glideTo(() => {
+        const allTarget = computeFitTransform(undefined, maxScale);
+        if (!allTarget) return computeFitTransform(familyIds, maxScale);
+        // If fitting the whole graph would zoom out too far, frame the new family instead.
+        if (allTarget.k < 0.45 && familyIds.length > 0) {
+          return computeFitTransform(familyIds, maxScale);
+        }
+        return allTarget;
+      }, 1150);
+    };
+
     const flyTo = (nodeId: number) => {
+      glideTo(() => {
+        const p = getPositions().get(nodeId);
+        if (!p) return null;
+        const k = Math.max(transformRef.current.k, 1);
+        const c = viewCentre();
+        return zoomIdentity.translate(c.x - k * p.x, c.y - k * p.y).scale(k);
+      }, 950);
+    };
+
+    const nudgeTo = (nodeId: number) => {
       const p = getPositions().get(nodeId);
       if (!p) return;
-      const k = Math.max(transformRef.current.k, 1);
+      const start = transformRef.current;
+      const { width, height } = container.getBoundingClientRect();
       const c = viewCentre();
-      const t = zoomIdentity.translate(c.x - k * p.x, c.y - k * p.y).scale(k);
-      sel.interrupt().transition().duration(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850).call(behavior.transform, t);
+      const sx = p.x * start.k + start.x;
+      const sy = p.y * start.k + start.y;
+      const nudge = computeOrbNudge(sx, sy, width, height, c.x, c.y);
+      if (!nudge) return;
+
+      const target = zoomIdentity
+        .translate(start.x + nudge.shiftX, start.y + nudge.shiftY)
+        .scale(start.k);
+      glideTo(() => target, 900);
     };
 
     const zoomBy = (factor: number) => {
@@ -268,7 +342,7 @@ export default function Canvas() {
         sel.interrupt();
         const graph = useGraph.getState();
         if (!graph.nodes[artist.id]) {
-          const radius = orbSize({ kind: "seed", generation: 0 }) * useOrbDials.getState().sizeScale / 2;
+          const radius = (orbSize({ kind: "seed", generation: 0 }) * ORB_SIZE_SCALE) / 2;
           const point = searchArrivalPoint(transformRef.current, container.getBoundingClientRect(), getPositions().values(), radius);
           stageSearchPosition(artist.id, point);
           setDiscoverySeed(artist.id);
@@ -308,7 +382,7 @@ export default function Canvas() {
       },
       adoptDiscovery: (nodeId, x, y, size) => {
         // Keep the selected portrait's screen position and diameter at handoff.
-        const diameter = orbSize({ kind: "seed", generation: 0 }) * useOrbDials.getState().sizeScale;
+        const diameter = orbSize({ kind: "seed", generation: 0 }) * ORB_SIZE_SCALE;
         restorePositions({ [nodeId]: { x: 0, y: 0 } });
         setDiscoverySeed(nodeId);
         sel.interrupt().call(behavior.transform, zoomIdentity.translate(x, y).scale(size / diameter));
@@ -347,6 +421,7 @@ export default function Canvas() {
       fitAll,
       fitNodes,
       flyTo,
+      nudgeTo,
       zoomBy,
       zoomTo,
       getTransform: () => {
@@ -360,6 +435,7 @@ export default function Canvas() {
     });
 
     return () => {
+      reframeAfterSplitRef.current = null;
       unsubscribe();
       cancelSearchFlight?.();
       sel.interrupt();
@@ -393,7 +469,7 @@ export default function Canvas() {
         .filter((id) => nodes[id])
         .map((id) => ({
           id,
-          r: (orbSize(nodes[id]) * sizeScale) / 2,
+          r: (orbSize(nodes[id]) * ORB_SIZE_SCALE) / 2,
           name: nodes[id].name,
           hasEra: Boolean(nodes[id].era),
         })),
@@ -415,7 +491,6 @@ export default function Canvas() {
     order,
     edges,
     spawnFrom,
-    sizeScale,
     splitFormation?.id,
     splitFormation?.childIds,
   ]);
@@ -456,7 +531,10 @@ export default function Canvas() {
       parentId: formation.parentId,
       plans,
       reducedMotion,
-      onComplete: () => ui.finishSplitFormation(formation.id),
+      onComplete: () => {
+        ui.finishSplitFormation(formation.id);
+        reframeAfterSplitRef.current?.([formation.parentId, ...formation.childIds]);
+      },
     });
 
     return () => {
@@ -468,7 +546,7 @@ export default function Canvas() {
   // Keep route placement after leaving spotlight; spotlight only changes emphasis.
   useEffect(() => {
     setBridgeLayouts(Object.values(bridges));
-  }, [bridges, nodes, sizeScale]);
+  }, [bridges, nodes]);
 
   // --- simulation tick → DOM ---------------------------------------------
   useEffect(() => {
@@ -488,11 +566,18 @@ export default function Canvas() {
         const a = positions.get(edge.from);
         const b = positions.get(edge.to);
         if (!a || !b) continue;
-        for (const line of g.querySelectorAll("line")) {
-          line.setAttribute("x1", String(a.x));
-          line.setAttribute("y1", String(a.y));
-          line.setAttribute("x2", String(b.x));
-          line.setAttribute("y2", String(b.y));
+        const x1 = String(a.x);
+        const y1 = String(a.y);
+        const x2 = String(b.x);
+        const y2 = String(b.y);
+        for (let i = 0; i < g.children.length; i += 1) {
+          const child = g.children[i];
+          if (child.tagName === "line") {
+            child.setAttribute("x1", x1);
+            child.setAttribute("y1", y1);
+            child.setAttribute("x2", x2);
+            child.setAttribute("y2", y2);
+          }
         }
       }
     });
@@ -682,16 +767,20 @@ export default function Canvas() {
         {order.map((id) => {
           const node = nodes[id];
           if (!node) return null;
+          const splitRole =
+            splitFormation?.parentId === id
+              ? "parent"
+              : splitPlansById.has(id)
+                ? "child"
+                : null;
+          const inSplit = splitRole !== null;
           return (
-            // The epoch changes when the dial panel asks to replay entrances,
-            // remounting every orb so its spring animation runs again.
             <Orb
-              key={`${id}:${epoch}`}
+              key={id}
               node={node}
               fromDiscovery={id === discoverySeed}
               dimmed={
-                !nodeMatchesFilter(filter, node) ||
-                (highlightedIds ? !highlightedIds.has(id) : Boolean(activeBridgeId && !activeNodeIds.has(id)))
+                highlightedIds ? !highlightedIds.has(id) : Boolean(activeBridgeId && !activeNodeIds.has(id))
               }
               selected={selectedIds.includes(id)}
               inBridge={Boolean(activeBridgeId && activeNodeIds.has(id))}
@@ -699,40 +788,24 @@ export default function Canvas() {
               expanding={
                 Boolean(expanding[`${id}:back`]) || Boolean(expanding[`${id}:forward`])
               }
-              splitRole={
-                splitFormation?.parentId === id
-                  ? "parent"
-                  : splitPlansById.has(id)
-                    ? "child"
-                    : null
-              }
-              splitStage={splitFormation?.stage ?? 0}
-              splitDirection={splitFormation?.direction ?? null}
+              splitRole={splitRole}
+              splitStage={inSplit ? (splitFormation?.stage ?? 0) : 0}
+              splitDirection={inSplit ? (splitFormation?.direction ?? null) : null}
               splitPlan={splitPlansById.get(id) ?? null}
               splitParentAccent={
-                splitFormation ? neutralizePurple(nodes[splitFormation.parentId]?.accent ?? "#a3a3a3") : null
+                inSplit && splitFormation
+                  ? neutralizePurple(nodes[splitFormation.parentId]?.accent ?? "#a3a3a3")
+                  : null
               }
             />
           );
         })}
       </div>
-      {splitFormation && nodes[splitFormation.parentId] && (
-        mitosisRenderer === "liquid-gooey" ? (
-          <GooeyMitosisSurface
-            key={`gooey-${splitFormation.id}`}
-            formation={splitFormation}
-            parent={nodes[splitFormation.parentId]}
-            buds={mitosisChildren}
-          />
-        ) : (
-          <MitosisSurface
-            key={splitFormation.id}
-            formation={splitFormation}
-            parent={nodes[splitFormation.parentId]}
-            buds={mitosisChildren}
-          />
-        )
-      )}
+      <MitosisSurface
+        formation={splitFormation}
+        parent={splitFormation ? (nodes[splitFormation.parentId] ?? null) : null}
+        buds={mitosisChildren}
+      />
       {order.length > 0 && !discoveryOpen && <DiscoveryLens />}
       {marquee && (
         <div

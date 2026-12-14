@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useReducedMotion } from "motion/react";
-import { canvas } from "@/lib/canvas-controller";
+import { canvas, computeOrbNudge, springCameraEase } from "@/lib/canvas-controller";
 import { resolveWheelGesture } from "@/lib/canvas-gestures";
 import { discoveryCells, discoverySearchTarget, type DiscoveryCell } from "@/lib/discovery-field";
-import { createIntroRun, playLanding, playWavefront, WAVEFRONT_BASE_RADIUS, type IntroRun } from "@/lib/discovery-intro";
+import { createIntroRun, INTRO_DEFAULTS, playLanding, playWavefront, WAVEFRONT_BASE_RADIUS, type IntroRun } from "@/lib/discovery-intro";
 import discoveryCatalogue from "@/lib/discovery-artists.json";
 import { featuredDiscoveryCatalogue } from "@/lib/discovery-featured";
 import type { ArtistRef } from "@/lib/types";
 import { expand, fetchDetails } from "@/store/actions";
-import { useDiscoveryIntro } from "@/store/discovery-intro";
 import { useGraph } from "@/store/graph";
 import { useHistory } from "@/store/history";
 import { useUi } from "@/store/ui";
@@ -38,7 +37,10 @@ function Discovery() {
   const hasExploration = useGraph((s) => s.order.length > 0);
   const reducedMotion = useReducedMotion();
   const surface = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const dustRef = useRef<HTMLDivElement>(null);
   const cameraRef = useRef({ x: 0, y: 0 });
+  const committedCameraRef = useRef({ x: 0, y: 0 });
   const frame = useRef(0);
   const headerIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number } | null>(null);
@@ -56,10 +58,9 @@ function Discovery() {
   const slotsRef = useRef<Record<string, ArtistRef>>({});
   const cancelFlight = useRef<(() => void) | null>(null);
   const [selected, setSelected] = useState<{ artist: ArtistRef; x: number; y: number; size: number } | null>(null);
-  const cells = discoveryCells(camera, viewport, catalogue.length);
+  const cells = useMemo(() => discoveryCells(camera, viewport, catalogue.length), [camera, viewport, catalogue.length]);
   const viewportRef = useRef(viewport);
   const measured = viewport.width > 0;
-  const epoch = useDiscoveryIntro((s) => s.epoch);
   const [intro, setIntro] = useState<IntroRun | null>(null);
   const introStarted = useRef(false);
   // Hold the field back until the first run starts, so nothing flashes in
@@ -69,7 +70,7 @@ function Discovery() {
   useEffect(() => {
     if (!measured || reducedMotion) return;
     let cancelled = false;
-    const { params } = useDiscoveryIntro.getState();
+    const params = INTRO_DEFAULTS;
     const visible = () => discoveryCells(cameraRef.current, viewportRef.current, catalogue.length);
     // Only the first run waits on portraits; replays already have them cached.
     const wait = !introStarted.current && params.images.wait ? params.images.maxWaitMs : 0;
@@ -78,11 +79,39 @@ function Discovery() {
       introStarted.current = true;
       const supportsLinear = CSS.supports("animation-timing-function", "linear(0, 1)");
       const now = Number(document.timeline.currentTime ?? performance.now());
-      const run = createIntroRun(epoch, now, cameraRef.current, viewportRef.current, visible(), params, supportsLinear);
+      const run = createIntroRun(0, now, cameraRef.current, viewportRef.current, visible(), params, supportsLinear);
       setIntro(run);
     });
     return () => { cancelled = true; };
-  }, [measured, reducedMotion, epoch, catalogue]);
+  }, [measured, reducedMotion, catalogue]);
+
+  const applyCameraDom = (next: { x: number; y: number }, commit = false) => {
+    const vp = viewportRef.current;
+    if (worldRef.current) {
+      worldRef.current.style.transform = `translate3d(${next.x + vp.width / 2}px, ${next.y + vp.height / 2}px, 0)`;
+    }
+    if (dustRef.current) {
+      dustRef.current.style.backgroundPosition = `${next.x % 173}px ${next.y % 173}px`;
+    }
+    if (
+      commit ||
+      Math.abs(next.x - committedCameraRef.current.x) >= 120 ||
+      Math.abs(next.y - committedCameraRef.current.y) >= 120
+    ) {
+      committedCameraRef.current = next;
+      setCamera(next);
+    }
+  };
+
+  useLayoutEffect(() => {
+    const next = cameraRef.current;
+    if (worldRef.current) {
+      worldRef.current.style.transform = `translate3d(${next.x + viewport.width / 2}px, ${next.y + viewport.height / 2}px, 0)`;
+    }
+    if (dustRef.current) {
+      dustRef.current.style.backgroundPosition = `${next.x % 173}px ${next.y % 173}px`;
+    }
+  }, [viewport]);
 
   const pan = (x: number, y: number) => {
     if (x === 0 && y === 0) return;
@@ -92,11 +121,13 @@ function Discovery() {
     headerIdleTimer.current = setTimeout(() => {
       headerIdleTimer.current = null;
       setCanvasMoving(false);
+      committedCameraRef.current = cameraRef.current;
+      setCamera(cameraRef.current);
     }, 850);
     cameraRef.current = { x: cameraRef.current.x + x, y: cameraRef.current.y + y };
     if (!frame.current) frame.current = requestAnimationFrame(() => {
       frame.current = 0;
-      setCamera(cameraRef.current);
+      applyCameraDom(cameraRef.current);
     });
   };
 
@@ -154,7 +185,7 @@ function Discovery() {
         const t = duration ? Math.min(1, (now - start) / duration) : 1;
         const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
         cameraRef.current = { x: from.x + (-target.x - from.x) * eased, y: from.y + (-target.y - from.y) * eased };
-        setCamera(cameraRef.current);
+        applyCameraDom(cameraRef.current, t >= 1);
         if (t < 1) flightFrame = requestAnimationFrame(tick);
         else {
           finish();
@@ -170,21 +201,59 @@ function Discovery() {
     });
   };
 
-  const pick = async (artist: ArtistRef, element: HTMLElement) => {
+  const pick = useCallback(async (artist: ArtistRef, element: HTMLElement) => {
     if (entering.current) return;
+    cancelFlight.current?.();
     trigger.current = element;
     const rect = element.querySelector(".discovery-portrait")?.getBoundingClientRect() ?? element.getBoundingClientRect();
-    setSelected({ artist, x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, size: rect.width });
+    const startX = rect.x + rect.width / 2;
+    const startY = rect.y + rect.height / 2;
+    const size = rect.width;
+    setSelected({ artist, x: startX, y: startY, size });
     void fetchDetails(artist.id);
-  };
+
+    const vp = viewportRef.current;
+    const nudge = computeOrbNudge(startX, startY, vp.width, vp.height, vp.width / 2, vp.height / 2);
+    if (!nudge) return;
+
+    const from = { ...cameraRef.current };
+    const duration = reducedMotion ? 0 : 900;
+    const start = performance.now();
+    let flightFrame = 0;
+    const stop = () => {
+      cancelAnimationFrame(flightFrame);
+      if (cancelFlight.current === stop) cancelFlight.current = null;
+    };
+    cancelFlight.current = stop;
+
+    const tick = (now: number) => {
+      if (!alive.current || entering.current) { stop(); return; }
+      const t = duration ? Math.min(1, (now - start) / duration) : 1;
+      const p = springCameraEase(t);
+      const dx = nudge.shiftX * p;
+      const dy = nudge.shiftY * p;
+      cameraRef.current = { x: from.x + dx, y: from.y + dy };
+      applyCameraDom(cameraRef.current, t >= 1);
+      setSelected((current) =>
+        current && current.artist.id === artist.id
+          ? { ...current, x: startX + dx, y: startY + dy }
+          : current
+      );
+      if (t < 1) flightFrame = requestAnimationFrame(tick);
+      else stop();
+    };
+    flightFrame = requestAnimationFrame(tick);
+  }, [reducedMotion]);
 
   const dismiss = () => {
+    cancelFlight.current?.();
     setSelected(null);
     requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
   };
 
   const enter = async (action: OrbAction, origin: OrbMenuOrigin) => {
     if (!selected || entering.current) return;
+    cancelFlight.current?.();
     const { artist } = selected;
     entering.current = true;
     setSelected({ artist, ...origin });
@@ -268,8 +337,8 @@ function Discovery() {
           }
         }}
       >
-        <div className={`discovery-dust transition-opacity duration-400 motion-reduce:transition-none ${transitioning ? "opacity-0" : "opacity-100"}`} aria-hidden="true" style={{ backgroundPosition: `${camera.x % 173}px ${camera.y % 173}px` }} />
-        <div className="discovery-world" data-intro={introPending ? "pending" : undefined} style={{ transform: `translate3d(${camera.x + viewport.width / 2}px, ${camera.y + viewport.height / 2}px, 0)` }}>
+        <div ref={dustRef} className={`discovery-dust transition-opacity duration-400 motion-reduce:transition-none ${transitioning ? "opacity-0" : "opacity-100"}`} aria-hidden="true" />
+        <div ref={worldRef} className="discovery-world" data-intro={introPending ? "pending" : undefined}>
           {intro?.params.ripple.enabled && <Wavefront run={intro} />}
           {cells.map((cell, index) => {
             const artist = searchSlots[cell.key] ?? catalogue[cell.index];
@@ -324,7 +393,7 @@ function preloadPortraits(urls: string[], maxWait: number): Promise<void> {
 }
 
 /** A cell in the field that lands on the intro's wave — see lib/discovery-intro.ts. */
-function LandingNode({ cell, run, style, children }: { cell: DiscoveryCell; run: IntroRun | null; style: CSSProperties; children: ReactNode }) {
+const LandingNode = memo(function LandingNode({ cell, run, style, children }: { cell: DiscoveryCell; run: IntroRun | null; style: CSSProperties; children: ReactNode }) {
   const node = useRef<HTMLDivElement>(null);
   const { key, x, y } = cell;
   // Layout effect: the first frame has to be in place before the browser paints.
@@ -339,7 +408,7 @@ function LandingNode({ cell, run, style, children }: { cell: DiscoveryCell; run:
       {Array.from({ length: rings }, (_, i) => <span key={i} className="discovery-splash" aria-hidden="true" style={{ "--splash-width": `${run!.params.splash.width}px` } as CSSProperties} />)}
     </div>
   );
-}
+});
 
 /** The faint ring of light the landings ride outward on. */
 function Wavefront({ run }: { run: IntroRun }) {
@@ -351,9 +420,9 @@ function Wavefront({ run }: { run: IntroRun }) {
   return <div ref={ring} className="discovery-wavefront" aria-hidden="true" style={{ left: run.origin.x, top: run.origin.y, width: WAVEFRONT_BASE_RADIUS * 2, height: WAVEFRONT_BASE_RADIUS * 2, "--ripple-band": `${run.params.ripple.band}%` } as CSSProperties} />;
 }
 
-function ArtistButton({ artist, onPick, tabIndex, disabled, departing = false, departureDelay = "delay-0!" }: { artist: ArtistRef; onPick: (artist: ArtistRef, element: HTMLElement) => Promise<void>; tabIndex?: number; disabled?: boolean; departing?: boolean; departureDelay?: string }) {
+const ArtistButton = memo(function ArtistButton({ artist, onPick, tabIndex, departing = false, departureDelay = "delay-0!" }: { artist: ArtistRef; onPick: (artist: ArtistRef, element: HTMLElement) => Promise<void>; tabIndex?: number; departing?: boolean; departureDelay?: string }) {
   return (
-    <button className={`discovery-artist transition-[scale,opacity]! duration-400! ease-out! motion-reduce:transition-none! ${departing ? `scale-50 opacity-0 ${departureDelay}` : "scale-100 opacity-100"}`} disabled={disabled} tabIndex={tabIndex} aria-label={`Explore ${artist.name}`} onClick={(event) => void onPick(artist, event.currentTarget)}>
+    <button className={`discovery-artist transition-[scale,opacity]! duration-400! ease-out! motion-reduce:transition-none! ${departing ? `scale-50 opacity-0 ${departureDelay}` : "scale-100 opacity-100"}`} tabIndex={tabIndex} aria-label={`Explore ${artist.name}`} onClick={(event) => void onPick(artist, event.currentTarget)}>
       <span className="discovery-portrait">
         <span className="discovery-initial" aria-hidden="true">{artist.name.charAt(0)}</span>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -362,4 +431,4 @@ function ArtistButton({ artist, onPick, tabIndex, disabled, departing = false, d
       <span className="discovery-name">{artist.name}</span>
     </button>
   );
-}
+});

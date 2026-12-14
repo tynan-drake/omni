@@ -1,12 +1,14 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ArtistRef } from "@/lib/types";
 import { fetchDetails } from "@/store/actions";
 import { useAudio } from "@/store/audio";
 import { useUi } from "@/store/ui";
 import { BranchesIcon, CheckIcon, CloseIcon, InfoIcon, LinkIcon, PauseIcon, PlayIcon, RootsIcon } from "./Icons";
-import DetailPanel from "./DetailPanel";
+
+const DetailPanel = dynamic(() => import("./DetailPanel"), { ssr: false });
 
 export type OrbAction = "back" | "forward" | "connect";
 export type OrbMenuOrigin = { x: number; y: number; size: number };

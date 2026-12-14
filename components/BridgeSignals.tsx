@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { getPositions, onSimTick } from "@/lib/simulation";
 import { useGraph } from "@/store/graph";
-import { nodeMatchesFilter, useUi } from "@/store/ui";
+import { useUi } from "@/store/ui";
 
 /* BRIDGE SIGNAL STORYBOARD
  * Start → a soft packet travels through the entire A → B route.
@@ -15,7 +15,6 @@ const SIGNAL = { hopMs: 1500, travelFraction: .8, minimumTravelMs: 3000 };
 export default function BridgeSignals() {
   const bridges = useGraph(s => s.bridges);
   const nodes = useGraph(s => s.nodes);
-  const filter = useUi(s => s.filter);
   const discoveryOpen = useUi(s => s.discoveryOpen);
   const paths = Object.values(bridges).flatMap(bridge => bridge.paths.map(path => ({
     key: `${bridge.id}:${path.id}`,
@@ -49,7 +48,7 @@ export default function BridgeSignals() {
     {paths.map(path => {
       const travel = Math.max(SIGNAL.minimumTravelMs, (path.ids.length - 1) * SIGNAL.hopMs);
       const duration = travel / SIGNAL.travelFraction;
-      const dimmed = path.ids.some(id => !nodes[id] || !nodeMatchesFilter(filter, nodes[id]));
+      const dimmed = path.ids.some(id => !nodes[id]);
       return <g key={path.key} ref={el => { if (el) elements.current.set(path.key, el); else elements.current.delete(path.key); }}
         className={`bridge-signal${dimmed ? " is-filtered" : ""}`}
         style={{ "--signal-duration": `${duration}ms` } as CSSProperties}>

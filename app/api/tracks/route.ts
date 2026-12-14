@@ -9,6 +9,13 @@ interface TrackPool {
   tracks: PlaylistTrack[];
 }
 
+interface RawTrackPool {
+  artistId: number;
+  artistName: string;
+  popular: PlaylistTrack[];
+  deep?: PlaylistTrack[];
+}
+
 const normTitle = (t: string) =>
   t
     .toLowerCase()
@@ -17,64 +24,80 @@ const normTitle = (t: string) =>
     .replace(/[^a-z0-9]/g, "")
     .trim();
 
+function shuffled<T>(items: T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 /**
- * Build a pool of up to ~15 tracks for one artist in a given mode.
- * popular = top tracks; deep = album tracks that aren't top tracks; mixed = both.
+ * Build (and cache) the unshuffled track pool for one artist, then slice/shuffle
+ * for the requested mode.
  */
 async function buildPool(id: number, mode: PlaylistMode): Promise<TrackPool> {
-  const [artist, top] = await Promise.all([getArtist(id), getTopTracks(id, 10)]);
-  const topTitles = new Set(top.map((t) => normTitle(t.title)));
+  const cacheKey = `tracks-raw-${id}`;
+  let raw = await cacheGet<RawTrackPool>(cacheKey);
 
-  let deep: PlaylistTrack[] = [];
-  if (mode !== "popular") {
-    const albums = (await getAlbums(id))
-      .filter((a) => a.record_type === "album")
-      .slice(0, 4);
-    const albumTracks = await Promise.all(
-      albums.map(async (a) => {
-        try {
-          const tracks = await getAlbumTracks(a.id);
-          return tracks.map((t) => ({ ...t, albumTitle: a.title, cover: a.cover_medium }));
-        } catch {
-          return [];
-        }
-      })
-    );
-    const seen = new Set<string>();
-    deep = albumTracks
-      .flat()
-      .filter((t) => {
-        const key = normTitle(t.title);
-        if (!key || topTitles.has(key) || seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      })
-      .map((t) => ({ ...t, artistId: id, artistName: artist.name }));
-    // Shuffle deep cuts so repeated playlists differ.
-    for (let i = deep.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [deep[i], deep[j]] = [deep[j], deep[i]];
+  if (!raw || (mode !== "popular" && !raw.deep)) {
+    const [artist, top] = raw
+      ? [{ name: raw.artistName }, null]
+      : await Promise.all([getArtist(id), getTopTracks(id, 10)]);
+    const popular: PlaylistTrack[] = raw
+      ? raw.popular
+      : (top ?? []).map((t) => ({ ...t, artistId: id, artistName: artist.name }));
+
+    let deep = raw?.deep;
+    if (mode !== "popular" && !deep) {
+      const topTitles = new Set(popular.map((t) => normTitle(t.title)));
+      const albums = (await getAlbums(id))
+        .filter((a) => a.record_type === "album")
+        .slice(0, 4);
+      const albumTracks = await Promise.all(
+        albums.map(async (a) => {
+          try {
+            const tracks = await getAlbumTracks(a.id);
+            return tracks.map((t) => ({ ...t, albumTitle: a.title, cover: a.cover_medium }));
+          } catch {
+            return [];
+          }
+        })
+      );
+      const seen = new Set<string>();
+      deep = albumTracks
+        .flat()
+        .filter((t) => {
+          const key = normTitle(t.title);
+          if (!key || topTitles.has(key) || seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .map((t) => ({ ...t, artistId: id, artistName: artist.name }));
     }
-  }
 
-  const popular: PlaylistTrack[] = top.map((t) => ({
-    ...t,
-    artistId: id,
-    artistName: artist.name,
-  }));
+    raw = { artistId: id, artistName: artist.name, popular, ...(deep ? { deep } : {}) };
+    await cacheSet(cacheKey, raw);
+  }
 
   let tracks: PlaylistTrack[];
-  if (mode === "popular") tracks = popular.slice(0, 15);
-  else if (mode === "deep") tracks = deep.slice(0, 15);
-  else {
-    tracks = [];
-    for (let i = 0; i < 8; i++) {
-      if (popular[i]) tracks.push(popular[i]);
-      if (deep[i]) tracks.push(deep[i]);
+  if (mode === "popular") {
+    tracks = raw.popular.slice(0, 15);
+  } else {
+    const deep = shuffled(raw.deep ?? []);
+    if (mode === "deep") {
+      tracks = deep.slice(0, 15);
+    } else {
+      tracks = [];
+      for (let i = 0; i < 8; i++) {
+        if (raw.popular[i]) tracks.push(raw.popular[i]);
+        if (deep[i]) tracks.push(deep[i]);
+      }
     }
   }
 
-  return { artistId: id, artistName: artist.name, tracks };
+  return { artistId: raw.artistId, artistName: raw.artistName, tracks };
 }
 
 export async function GET(req: NextRequest) {
@@ -85,16 +108,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "bad params" }, { status: 400 });
   }
 
-  // Deep pools are shuffled per-build, so only cache the popular mode.
-  const cacheKey = `tracks-${id}-${mode}`;
-  if (mode === "popular") {
-    const cached = await cacheGet<TrackPool>(cacheKey);
-    if (cached) return NextResponse.json(cached);
-  }
-
   try {
     const pool = await buildPool(id, mode);
-    if (mode === "popular") await cacheSet(cacheKey, pool);
     return NextResponse.json(pool);
   } catch (err) {
     console.error(`[/api/tracks ${id}]`, err);

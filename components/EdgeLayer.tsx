@@ -9,7 +9,6 @@ import BridgeSignals from "./BridgeSignals";
 import { mixHex } from "@/lib/color-utils";
 import { registerEdge } from "@/lib/registry";
 import { useGraph } from "@/store/graph";
-import { nodeMatchesFilter, useUi } from "@/store/ui";
 
 /**
  * SVG edge elements. Line endpoints are written imperatively each simulation
@@ -18,7 +17,6 @@ import { nodeMatchesFilter, useUi } from "@/store/ui";
 function EdgeLayerImpl({ highlightedRole = null }: { highlightedRole?: CanvasLegendRole | null }) {
   const nodes = useGraph((s) => s.nodes);
   const edges = useGraph((s) => s.edges);
-  const filter = useUi((s) => s.filter);
   const activeBridge = useGraph((s) =>
     s.activeBridgeId ? s.bridges[s.activeBridgeId] : null
   );
@@ -47,9 +45,7 @@ function EdgeLayerImpl({ highlightedRole = null }: { highlightedRole?: CanvasLeg
                 : neutralizePurple(mixHex(neutralizePurple(from.accent), neutralizePurple(to.accent)));
         const inBridge = Boolean(activeBridge && activeEdgeIds.has(edge.id));
         const dimmed =
-          !nodeMatchesFilter(filter, from) ||
-          !nodeMatchesFilter(filter, to) ||
-          (highlightedRole ? !edgeMatchesLegend(edge, highlightedRole) : Boolean(activeBridge && !inBridge));
+          highlightedRole ? !edgeMatchesLegend(edge, highlightedRole) : Boolean(activeBridge && !inBridge);
         return (
           <g
             key={edge.id}

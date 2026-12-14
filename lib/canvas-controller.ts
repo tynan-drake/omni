@@ -21,6 +21,7 @@ interface CanvasController {
   fitAll: () => void;
   fitNodes: (ids: number[]) => void;
   flyTo: (nodeId: number) => void;
+  nudgeTo: (nodeId: number) => void;
   zoomBy: (factor: number) => void;
   /** Zoom to an absolute scale, keeping the viewport centre fixed. */
   zoomTo: (k: number) => void;
@@ -34,6 +35,7 @@ let impl: CanvasController = {
   fitAll: () => {},
   fitNodes: () => {},
   flyTo: () => {},
+  nudgeTo: () => {},
   zoomBy: () => {},
   zoomTo: () => {},
   getTransform: () => ({ x: 0, y: 0, k: 1 }),
@@ -50,6 +52,7 @@ export const canvas = {
   fitAll: () => impl.fitAll(),
   fitNodes: (ids: number[]) => impl.fitNodes(ids),
   flyTo: (id: number) => impl.flyTo(id),
+  nudgeTo: (id: number) => impl.nudgeTo(id),
   zoomBy: (f: number) => impl.zoomBy(f),
   zoomTo: (k: number) => impl.zoomTo(k),
   getTransform: () => impl.getTransform(),
@@ -85,8 +88,49 @@ export function subscribeScale(fn: (k: number) => void): () => void {
   return () => scaleListeners.delete(fn);
 }
 
-/** World coordinates → screen (CSS pixel) coordinates. */
-export function worldToScreen(x: number, y: number): { x: number; y: number } {
-  const t = impl.getTransform();
-  return { x: x * t.k + t.x, y: y * t.k + t.y };
+/**
+ * Analytical critically-damped spring curve on [0, 1]:
+ * zero velocity at t=0 (no stiff launch jolt), quick responsive glide,
+ * and a long, weightless settle into rest.
+ */
+const SPRING_OMEGA = 6.5;
+const SPRING_NORM = 1 - (1 + SPRING_OMEGA) * Math.exp(-SPRING_OMEGA);
+
+export function springCameraEase(t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  return (1 - (1 + SPRING_OMEGA * t) * Math.exp(-SPRING_OMEGA * t)) / SPRING_NORM;
+}
+
+/**
+ * Compute a gentle, dynamic pan delta when clicking an orb:
+ * pulls ~45% of the way toward center (preserving spatial context),
+ * while guaranteeing enough edge clearance for the radial action menu.
+ */
+export function computeOrbNudge(
+  sx: number,
+  sy: number,
+  width: number,
+  height: number,
+  centerX: number,
+  centerY: number
+): { shiftX: number; shiftY: number } | null {
+  if (!width || !height) return null;
+  const dx = centerX - sx;
+  const dy = centerY - sy;
+  if (Math.hypot(dx, dy) < 18) return null;
+
+  let targetSx = sx + dx * 0.45;
+  let targetSy = sy + dy * 0.45;
+
+  const marginX = Math.min(175, width * 0.32);
+  const marginTop = Math.min(185, height * 0.32);
+  const marginBottom = Math.min(205, height * 0.34);
+  targetSx = Math.min(Math.max(targetSx, marginX), width - marginX);
+  targetSy = Math.min(Math.max(targetSy, marginTop), height - marginBottom);
+
+  const shiftX = targetSx - sx;
+  const shiftY = targetSy - sy;
+  if (Math.hypot(shiftX, shiftY) < 4) return null;
+  return { shiftX, shiftY };
 }

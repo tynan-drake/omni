@@ -1,13 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { navigateToArtist } from "@/store/actions";
 import { useGraph } from "@/store/graph";
 import { hydrateHistory, useHistory } from "@/store/history";
 import { useUi } from "@/store/ui";
 import ArtistSearch from "./ArtistSearch";
-import BridgePanel from "./BridgePanel";
 import { CloseIcon, PlaylistIcon } from "./Icons";
+
+const BridgePanel = dynamic(() => import("./BridgePanel"), { ssr: false });
 
 /** Stable Home anchor and the two primary exploration actions. */
 export default function Sidebar() {

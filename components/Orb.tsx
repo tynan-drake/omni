@@ -8,16 +8,14 @@ import type { GraphNode } from "@/lib/types";
 import type { Direction } from "@/lib/types";
 import type { SplitBudPlan } from "@/lib/split-formation";
 import { registerOrb } from "@/lib/registry";
-import { dragNode, endDrag, setHovered } from "@/lib/simulation";
+import { dragNode, endDrag } from "@/lib/simulation";
 import { canvas } from "@/lib/canvas-controller";
 import { useGraph, orbSize } from "@/store/graph";
-import { GLASS_VARIANTS, useOrbDials } from "@/store/orb-dials";
 import { useUi } from "@/store/ui";
 import { connectCanvasArtists } from "@/store/actions";
 
-/** Smallest → largest orb, for the size-linked parallax dial. */
-const MIN_ORB = 64;
-const MAX_ORB = 132;
+export const ORB_SIZE_SCALE = 1.18;
+const ORB_ENTRANCE = { type: "spring" as const, visualDuration: 0.45, bounce: 0.35 };
 
 interface OrbProps {
   fromDiscovery?: boolean;
@@ -62,19 +60,13 @@ function OrbImpl({
   splitParentAccent,
 }: OrbProps) {
   const positioned = useRef(false);
-  const sizeScale = useOrbDials((s) => s.sizeScale);
-  const entrance = useOrbDials((s) => s.entrance);
   const connectingFrom = useUi((s) => s.connectingFrom);
-  const base = orbSize(node);
-  const size = base * sizeScale;
-  /** Stable per-orb 0–1 used to desync the drift and breathe animations. */
+  const size = orbSize(node) * ORB_SIZE_SCALE;
+  /** Stable per-orb 0–1 used to desync the iris animation. */
   const phase = useMemo(
     () => ((node.id * 2654435761) >>> 0) % 1000 / 1000,
     [node.id]
   );
-  const sizeNorm = (base - MIN_ORB) / (MAX_ORB - MIN_ORB);
-  /** Which seeded liquid filter this orb refracts through. */
-  const variant = Math.floor(phase * GLASS_VARIANTS) % GLASS_VARIANTS;
   const safeSplitStage = Math.max(0, Math.min(splitStage, 5));
   const isSplitChild = splitRole === "child" && splitPlan;
   const drag = useRef<{
@@ -128,6 +120,7 @@ function OrbImpl({
     else {
       graph.select(node.id);
       ui.openMenu(node.id);
+      canvas.nudgeTo?.(node.id);
     }
   };
 
@@ -197,9 +190,7 @@ function OrbImpl({
           height: size,
           "--accent": neutralizePurple(node.accent),
           "--orb-phase": phase,
-          "--orb-size-norm": sizeNorm,
           "--orb-img": `url("${node.picture}")`,
-          "--glass-filter": `url(#orb-liquid-${variant})`,
           ...(splitPlan && {
             "--split-angle": `${splitPlan.angleDeg}deg`,
             "--split-angle-inverse": `${-splitPlan.angleDeg}deg`,
@@ -208,8 +199,6 @@ function OrbImpl({
           ...(splitParentAccent && { "--split-parent-accent": splitParentAccent }),
         } as React.CSSProperties
       }
-      onPointerEnter={() => !dimmed && setHovered(node.id)}
-      onPointerLeave={() => setHovered(null)}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -258,13 +247,12 @@ function OrbImpl({
             : { scale: 1, opacity: 1 }
         }
         transition={
-          isSplitChild ? SPLIT_CHILD.springByStage[safeSplitStage] : entrance
+          isSplitChild ? SPLIT_CHILD.springByStage[safeSplitStage] : ORB_ENTRANCE
         }
       >
         <div className="orb-float">
           <div className="orb-atmosphere" />
           <div className="orb-sphere">
-            {/* Everything inside .orb-glass is refracted by the liquid filter. */}
             <div className="orb-glass">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -277,8 +265,6 @@ function OrbImpl({
             </div>
             <div className="orb-iris" />
             <div className="orb-limb" />
-            <div className="orb-shine" />
-            <div className="orb-fringe" />
             <div className="orb-rim" />
           </div>
           {expanding && <div className="orb-loading" />}

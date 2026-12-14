@@ -1,14 +1,7 @@
 "use client";
 
 import { create } from "zustand";
-import type { ArtistRef, BridgeMode, Direction, NodeKind } from "@/lib/types";
-
-export interface FilterState {
-  /** node kinds to show; empty set = show all */
-  kinds: Set<NodeKind>;
-  /** decades to show (e.g. 1990); empty set = show all */
-  decades: Set<number>;
-}
+import type { ArtistRef, BridgeMode, Direction } from "@/lib/types";
 
 /** Navigation panels; only one is open at a time. */
 export type NavPanel = "search" | "bridges";
@@ -57,7 +50,6 @@ interface UiState {
   canvasContextMenu: CanvasContextMenuState | null;
   /** node id + direction currently loading a lineage expansion */
   expanding: Record<string, boolean>;
-  filter: FilterState;
   toast: string | null;
   connectingFrom: number | null;
   bridgeRequest: BridgeRequestState | null;
@@ -66,7 +58,6 @@ interface UiState {
 
   openMenu: (id: number | null) => void;
   setNavPanel: (panel: NavPanel | null) => void;
-  toggleNavPanel: (panel: NavPanel) => void;
   openDetail: (id: number | null) => void;
   setPaletteOpen: (open: boolean) => void;
   setPlaylistOpen: (open: boolean) => void;
@@ -75,9 +66,6 @@ interface UiState {
   setCanvasTool: (tool: CanvasTool) => void;
   openCanvasContextMenu: (menu: CanvasContextMenuState | null) => void;
   setExpanding: (id: number, direction: Direction, loading: boolean) => void;
-  toggleKindFilter: (kind: NodeKind) => void;
-  toggleDecadeFilter: (decade: number) => void;
-  clearFilters: () => void;
   showToast: (message: string) => void;
   closeAll: () => void;
   startConnecting: (id: number) => void;
@@ -112,7 +100,6 @@ export const useUi = create<UiState>((set, get) => ({
   canvasTool: "pan",
   canvasContextMenu: null,
   expanding: {},
-  filter: { kinds: new Set(), decades: new Set() },
   toast: null,
   connectingFrom: null,
   bridgeRequest: null,
@@ -125,8 +112,6 @@ export const useUi = create<UiState>((set, get) => ({
       ...(id !== null && { canvasContextMenu: null }),
     }),
   setNavPanel: (panel) => set({ navPanel: panel, ...(panel && { playlistOpen: false }) }),
-  toggleNavPanel: (panel) =>
-    set((s) => ({ navPanel: s.navPanel === panel ? null : panel, playlistOpen: false })),
   openDetail: (id) =>
     set({
       detailFor: id,
@@ -160,24 +145,6 @@ export const useUi = create<UiState>((set, get) => ({
     set((s) => ({
       expanding: { ...s.expanding, [`${id}:${direction}`]: loading },
     })),
-
-  toggleKindFilter: (kind) =>
-    set((s) => {
-      const kinds = new Set(s.filter.kinds);
-      if (kinds.has(kind)) kinds.delete(kind);
-      else kinds.add(kind);
-      return { filter: { ...s.filter, kinds } };
-    }),
-
-  toggleDecadeFilter: (decade) =>
-    set((s) => {
-      const decades = new Set(s.filter.decades);
-      if (decades.has(decade)) decades.delete(decade);
-      else decades.add(decade);
-      return { filter: { ...s.filter, decades } };
-    }),
-
-  clearFilters: () => set({ filter: { kinds: new Set(), decades: new Set() } }),
 
   showToast: (message) => {
     if (toastTimer) clearTimeout(toastTimer);
@@ -236,16 +203,3 @@ export const useUi = create<UiState>((set, get) => ({
       state.splitFormation?.id === id ? { splitFormation: null } : {}
     ),
 }));
-
-/** Does a node pass the active filters? */
-export function nodeMatchesFilter(
-  filter: FilterState,
-  node: { kind: NodeKind; decade: number | null }
-): boolean {
-  if (filter.kinds.size && !filter.kinds.has(node.kind)) return false;
-  if (filter.decades.size) {
-    if (node.decade === null) return false;
-    if (!filter.decades.has(node.decade)) return false;
-  }
-  return true;
-}

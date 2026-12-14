@@ -17,125 +17,72 @@
 
   /* Full-width canvas; chrome floats within the viewport. */
   --rail-gutter: 0px;
-
-  /* landing wordmark — shipped defaults for the animated fill. The Wordmark
-   * dial panel (components/WordmarkDials.tsx) overrides these at runtime. */
-  --wordmark-c1: var(--color-neutral-300);
-  --wordmark-c2: var(--color-neutral-500);
-  --wordmark-c3: var(--color-neutral-400);
-  --wordmark-angle: 135deg;
-  --wordmark-spread: 300%;
-  --wordmark-flow-dur: 7s;
-  --wordmark-hue-drift: 26deg;
-  --wordmark-saturation: 1.1;
-  --wordmark-shimmer-dur: 11s;
-  --wordmark-glow: 34px;
-  --wordmark-glow-pulse: 1.35;
-  --wordmark-glow-color: color-mix(in srgb, var(--brand) 35%, transparent);
 }
 
-/* ------------------------------------------------------------- orb dials
- * Every value the Orbs control panel can tune lives here. The panel writes
- * overrides onto :root at runtime (components/OrbDials.tsx); these are the
- * shipped defaults, and the only place to change how orbs look by default.
- * Per-orb inputs (--accent, --orb-phase, --orb-size-norm) are set on .orb.
+/* ------------------------------------------------------------- orb tokens
+ * Shipped defaults for orbs, edges, and labels.
+ * Per-orb inputs (--accent, --orb-phase, --orb-img) are set on .orb.
  */
 :root {
   /* form */
   --orb-shadow-y: 14px;
   --orb-shadow-blur: 45px;
   --orb-shadow-opacity: 0.33;
-  --orb-rim-width: 1.3px;
-  --orb-rim-glow: 38px;
+  --orb-rim-width: 0px;
+  --orb-rim-glow: 26px;
   --orb-rim-tint: 28%;
   --orb-saturation: 1.15;
-  --orb-brightness: 1;
-  --orb-contrast: 1;
-  --orb-hue: 0deg;
 
-  /* light — one angle drives both the specular shine and the terminator.
-   * These are the -140° / 57 / 10 light source resolved to percentages. */
-  --orb-shine-x: 13.36%;
-  --orb-shine-y: 93.66%;
-  --orb-shine-strength: 0.4;
-  --orb-shine-spread: 100%;
-  --orb-limb-x: 43.57%;
-  --orb-limb-y: 57.66%;
+  /* light — -100° / 10 limb terminator */
+  --orb-limb-x: 40.15%;
+  --orb-limb-y: 51.74%;
   --orb-limb-start: 65%;
-  --orb-limb-depth: 0.45;
+  --orb-limb-depth: 0.66;
 
-  /* liquid glass — the refraction stack between the photo and the rim.
-   * --glass-filter and --orb-img are set per orb (components/Orb.tsx). */
-  --glass-bleed: 9%;
-  --glass-photo-zoom: 1.04;
-  --glass-blur: 0.6px;
-  --glass-haze: 0.07;
-  --glass-halo: 0.22;
-  --glass-halo-blur: 20px;
-  --glass-edge-zoom: 1.55;
-  --glass-edge-start: 58%;
-  --glass-edge-blur: 3px;
-  --glass-edge-opacity: 0.45;
-  --glass-iris-opacity: 0.34;
-  --glass-iris-bias: 55%;
-  --glass-iris-dur: 26s;
-  --glass-fringe-opacity: 0.62;
-  --glass-fringe-width: 11%;
-  --glass-fringe-dur: 19s;
-  --glass-hotspot: 0.5;
-  --glass-hotspot-size: 8%;
-  --glass-sheen: 0.3;
-  --glass-frost: 0.09;
-  --glass-inner-light: 0.5;
-  --glass-inner-blur: 14px;
+  /* liquid glass */
+  --glass-haze: 0.1;
+  --glass-edge-zoom: 3;
+  --glass-edge-start: 95%;
+  --glass-edge-opacity: 0.14;
+  --glass-iris-opacity: 0.61;
+  --glass-iris-bias: 100%;
+  --glass-iris-dur: 27.5s;
 
   /* atmosphere */
   --orb-atmo-inset: 0%;
-  --orb-atmo-opacity: 0.3;
+  --orb-atmo-opacity: 0;
   --orb-atmo-blur: 28px;
   --orb-atmo-falloff: 75%;
-  --orb-atmo-breathe: 0.1;
-  --orb-atmo-breathe-glow: 0;
-  --orb-atmo-breathe-dur: 4s;
-
-  /* drift */
-  --orb-drift-lift: 6px;
-  --orb-drift-sway: 3px;
-  --orb-drift-tilt: 2deg;
-  --orb-drift-dur: 5.2s;
-  --orb-drift-spread: 6;
-  --orb-drift-parallax: 1.05;
 
   /* interaction */
   --orb-response: 700ms;
-  --orb-hover-scale: 1.14;
-  --orb-hover-lift: 4px;
-  --orb-hover-atmo-opacity: 0.96;
-  --orb-hover-atmo-scale: 1.33;
-  --orb-selected-atmo-opacity: 1;
-  --orb-selected-atmo-scale: 1.15;
-  --orb-selected-rim-width: 1.5px;
-  --orb-dim-opacity: 0.34;
+  --orb-hover-scale: 1;
+  --orb-hover-lift: 0px;
+  --orb-hover-atmo-opacity: 0.18;
+  --orb-hover-atmo-scale: 1.22;
+  --orb-selected-atmo-opacity: 0.39;
+  --orb-selected-atmo-scale: 1.48;
+  --orb-selected-rim-width: 0.4px;
+  --orb-dim-opacity: 0.23;
   --orb-dim-saturation: 0.25;
 
   /* label */
-  --orb-label-offset: 0px;
+  --orb-label-offset: 10px;
   --orb-label-opacity: 1;
   --orb-label-name-size: 12px;
-  --orb-label-era-size: 9px;
 
   /* edges */
-  --edge-opacity: 0.28;
-  --edge-width: 1.4;
-  --edge-flow-opacity: 0.75;
-  --edge-flow-width: 1.7;
-  --edge-dash: 3;
-  --edge-gap: 11;
-  --edge-flow-dur: 1.9s;
-  --edge-peer-dash: 2;
-  --edge-peer-gap: 7;
+  --edge-opacity: 0;
+  --edge-width: 0;
+  --edge-flow-opacity: 0.56;
+  --edge-flow-width: 3.1;
+  --edge-dash: 0;
+  --edge-gap: 5;
+  --edge-flow-dur: 1.6s;
+  --edge-peer-dash: 5;
+  --edge-peer-gap: 5.5;
   --edge-peer-opacity: 0.34;
-  --edge-dim-opacity: 0.1;
+  --edge-dim-opacity: 0.23;
 
   /* Bridge grammar: a quiet continuous rail with longer traveling signals.
    * This stays consistent across influence, collaboration, and similarity. */
@@ -251,63 +198,6 @@ body {
   pointer-events: none;
 }
 
-.gooey-mitosis-surface {
-  position: absolute !important;
-  inset: 0;
-  z-index: 7;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.gooey-mitosis-orb {
-  position: absolute;
-  overflow: hidden;
-  border-radius: 50%;
-  transform-origin: 50% 50%;
-  will-change: transform;
-  background: rgba(146, 146, 146, 0.2);
-  box-shadow:
-    inset 0 0 0 1px rgba(241, 241, 241, 0.62),
-    inset -10px -14px 28px rgba(30, 30, 30, 0.34),
-    inset 8px 7px 16px rgba(255, 255, 255, 0.16);
-}
-
-.gooey-mitosis-parent {
-  z-index: 1;
-}
-
-.gooey-mitosis-orb img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  user-select: none;
-  transition: opacity 170ms ease, transform 300ms cubic-bezier(0.2, 0.75, 0.25, 1);
-}
-
-.gooey-mitosis-source {
-  opacity: 1;
-  transform: scale(1.06);
-}
-
-.gooey-mitosis-destination {
-  opacity: 0;
-  transform: scale(1.14);
-}
-
-.gooey-mitosis-orb.is-destination .gooey-mitosis-source {
-  opacity: 0;
-  transform: scale(0.96);
-}
-
-.gooey-mitosis-orb.is-destination .gooey-mitosis-destination {
-  opacity: 1;
-  transform: scale(1.03);
-}
-
 .selection-marquee {
   position: absolute;
   z-index: 18;
@@ -410,14 +300,6 @@ body {
   }
 }
 
-@keyframes edge-bridge-flow {
-  to {
-    stroke-dashoffset: calc(
-      (var(--edge-bridge-signal) + var(--edge-bridge-gap)) * -1
-    );
-  }
-}
-
 .edge-legend {
   position: fixed;
   top: 76px;
@@ -514,14 +396,6 @@ body {
 }
 
 /* ------------------------------------------------------------------ orbs */
-
-/* Shared <defs> for the liquid filters — never painted itself. */
-.orb-filter-defs {
-  position: absolute;
-  width: 0;
-  height: 0;
-  pointer-events: none;
-}
 
 .orb {
   position: absolute;
@@ -817,28 +691,6 @@ body {
   inset: 0;
 }
 
-/*
- * Drift period stretches with orb size when parallax is dialled up, so big
- * orbs feel heavy and small ones skitter. --orb-phase desyncs each orb.
- */
-.orb-float {
-  animation: orb-drift var(--orb-drift-dur) ease-in-out infinite;
-  animation-duration: calc(
-    var(--orb-drift-dur) * (1 + var(--orb-drift-parallax) * var(--orb-size-norm))
-  );
-  animation-delay: calc(var(--orb-phase) * var(--orb-drift-spread) * -1s);
-}
-
-/* Keep the constellation still while an artist is being inspected. */
-.canvas-root:has(.orb:hover) .orb-float,
-.canvas-root:has(.orb.is-selected) .orb-float {
-  animation-play-state: paused;
-}
-
-/*
- * The breathe pulse rides the `scale` property (not `transform`) so it
- * composes with the hover/selected transforms instead of fighting them.
- */
 .orb-atmosphere {
   position: absolute;
   inset: var(--orb-atmo-inset);
@@ -848,9 +700,8 @@ body {
     var(--accent) 0%,
     transparent var(--orb-atmo-falloff)
   );
+  filter: blur(var(--orb-atmo-blur));
   opacity: var(--orb-atmo-opacity);
-  animation: orb-breathe var(--orb-atmo-breathe-dur) ease-in-out infinite;
-  animation-delay: calc(var(--orb-phase) * var(--orb-drift-spread) * -1s);
   transition: opacity 0.3s ease, transform 0.3s ease;
 }
 
@@ -862,34 +713,14 @@ body {
   transform: translateZ(0);
   box-shadow:
     0 var(--orb-shadow-y) var(--orb-shadow-blur)
-      rgba(0, 0, 0, var(--orb-shadow-opacity)),
-    0 0 var(--glass-halo-blur) rgba(240, 240, 240, var(--glass-halo));
+      rgba(0, 0, 0, var(--orb-shadow-opacity));
   transition: transform var(--orb-response) cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/*
- * ---- liquid glass -------------------------------------------------------
- *
- * The photo does not sit flat behind the sphere shading any more; it sits
- * inside a bubble. Bottom to top:
- *
- *   .orb-glass    everything the SVG displacement filter bends. Bled out
- *                 past the sphere so the warp always has pixels to drag in
- *                 from — .orb-sphere clips the overspill back to a circle.
- *   .orb-photo      the cover itself, slightly magnified like a lens centre.
- *   .orb-edge       the inverted, squeezed band a glass ball shows near its
- *                   rim: the same photo flipped, zoomed and masked to an
- *                   annulus.
- *   .orb-iris     iridescent film — a slow conic sweep pushed toward the rim.
- *   .orb-fringe   chromatic dispersion right at the edge, counter-rotating.
- *   .orb-shine / .orb-limb / .orb-rim   the existing lit-sphere shading.
- */
-
 .orb-glass {
   position: absolute;
-  inset: calc(var(--glass-bleed) * -1);
+  inset: 0;
   border-radius: 50%;
-  filter: var(--glass-filter);
 }
 
 .orb-photo {
@@ -899,11 +730,8 @@ body {
   height: 100%;
   object-fit: cover;
   border-radius: 50%;
-  transform: scale(var(--glass-photo-zoom));
   user-select: none;
-  filter: saturate(var(--orb-saturation)) brightness(var(--orb-brightness))
-    contrast(var(--orb-contrast)) hue-rotate(var(--orb-hue))
-    blur(var(--glass-blur));
+  filter: saturate(var(--orb-saturation));
 }
 
 /* The veil that puts the photo *behind* something rather than on it. */
@@ -923,7 +751,7 @@ body {
   background-size: cover;
   background-position: center;
   transform: rotate(180deg) scale(var(--glass-edge-zoom));
-  filter: blur(var(--glass-edge-blur)) saturate(1.5) brightness(1.15);
+  filter: saturate(1.5) brightness(1.15);
   opacity: var(--glass-edge-opacity);
   mix-blend-mode: screen;
   mask-image: radial-gradient(
@@ -938,10 +766,6 @@ body {
   );
 }
 
-/*
- * Two masks multiplied: the conic wheel supplies the hues, the radial ramp
- * keeps them off the middle of the face so the artist stays legible.
- */
 .orb-iris {
   position: absolute;
   inset: 0;
@@ -972,47 +796,8 @@ body {
   animation-delay: calc(var(--orb-phase) * var(--glass-iris-dur) * -1);
 }
 
-.orb-fringe {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(
-    from calc(var(--orb-phase) * -360deg) at 50% 50%,
-    var(--color-neutral-500),
-    var(--color-neutral-400) 20%,
-    #4ff5e6 38%,
-    #b6ff7a 56%,
-    #ffd166 74%,
-    #ff6f9c 88%,
-    var(--color-neutral-500)
-  );
-  opacity: var(--glass-fringe-opacity);
-  /* `color` keeps the rim's luminance and swaps in the spectrum's hue —
-   * `screen` over an already-bright meniscus would only add white. */
-  mix-blend-mode: color;
-  mask-image: radial-gradient(
-    circle closest-side at 50% 50%,
-    transparent calc(100% - var(--glass-fringe-width)),
-    #000 98%
-  );
-  -webkit-mask-image: radial-gradient(
-    circle closest-side at 50% 50%,
-    transparent calc(100% - var(--glass-fringe-width)),
-    #000 98%
-  );
-  animation: orb-fringe-spin var(--glass-fringe-dur) linear infinite reverse;
-  animation-delay: calc(var(--orb-phase) * var(--glass-fringe-dur) * -1);
-}
-
-/*
- * A canvas of orbs is a lot of perpetual motion. Under reduced motion the
- * glass keeps its refraction and its colour and simply stops moving.
- */
 @media (prefers-reduced-motion: reduce) {
-  .orb-float,
-  .orb-atmosphere,
-  .orb-iris,
-  .orb-fringe {
+  .orb-iris {
     animation: none;
   }
 
@@ -1031,49 +816,6 @@ body {
   }
 }
 
-@keyframes orb-fringe-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/*
- * Specular from the virtual light, plus the two things that read as glass
- * rather than paint: a soft counter-highlight on the far side (light that has
- * crossed the bubble and bounced back) and a faint overall frost.
- */
-.orb-shine {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    /* the tight specular dot — the single strongest "this is glass" cue */
-    radial-gradient(
-      ellipse var(--glass-hotspot-size) var(--glass-hotspot-size) at
-        var(--orb-shine-x) var(--orb-shine-y),
-      rgba(255, 255, 255, var(--glass-hotspot)),
-      rgba(255, 255, 255, calc(var(--glass-hotspot) * 0.35)) 55%,
-      transparent 100%
-    ),
-    radial-gradient(
-      circle at var(--orb-shine-x) var(--orb-shine-y),
-      rgba(255, 255, 255, var(--orb-shine-strength)),
-      rgba(255, 255, 255, calc(var(--orb-shine-strength) * 0.14)) 36%,
-      transparent var(--orb-shine-spread)
-    ),
-    radial-gradient(
-      ellipse 46% 32% at calc(100% - var(--orb-shine-x))
-        calc(100% - var(--orb-shine-y)),
-      rgba(255, 255, 255, var(--glass-sheen)),
-      transparent 72%
-    ),
-    radial-gradient(
-      circle at 50% 42%,
-      rgba(237, 237, 237, var(--glass-frost)),
-      transparent 78%
-    );
-}
-
 .orb-limb {
   position: absolute;
   inset: 0;
@@ -1086,10 +828,6 @@ body {
   );
 }
 
-/*
- * Three inset rings: the accent hairline, the accent glow that bleeds inward,
- * and — the glass tell — a bright white meniscus just inside the edge.
- */
 .orb-rim {
   position: absolute;
   inset: 0;
@@ -1102,10 +840,7 @@ body {
         in srgb,
         var(--accent) calc(var(--orb-rim-tint) * 0.4),
         transparent
-      ),
-    inset 0 0 var(--glass-inner-blur)
-      rgba(255, 255, 255, var(--glass-inner-light)),
-    inset 0 1px 1px rgba(255, 255, 255, calc(var(--glass-inner-light) * 0.9));
+      );
   transition: box-shadow var(--orb-response) ease;
 }
 
@@ -1124,10 +859,7 @@ body {
     inset 0 0 0 var(--orb-selected-rim-width)
       color-mix(in srgb, var(--accent) 95%, white 10%),
     inset 0 0 calc(var(--orb-rim-glow) + 2px)
-      color-mix(in srgb, var(--accent) 35%, transparent),
-    inset 0 0 var(--glass-inner-blur)
-      rgba(255, 255, 255, calc(var(--glass-inner-light) * 1.15)),
-    inset 0 1px 1px rgba(255, 255, 255, var(--glass-inner-light));
+      color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .orb.is-selected .orb-atmosphere {
@@ -1166,37 +898,6 @@ body {
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
 }
 
-.orb-era {
-  font-size: var(--orb-label-era-size);
-  color: var(--ink-dim);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
-}
-
-@keyframes orb-drift {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(calc(var(--orb-drift-tilt) * -1));
-  }
-  50% {
-    transform: translate(var(--orb-drift-sway), calc(var(--orb-drift-lift) * -1))
-      rotate(var(--orb-drift-tilt));
-  }
-}
-
-/* Atmosphere pulse. Both keyframes restate blur so it survives the animation. */
-@keyframes orb-breathe {
-  0%,
-  100% {
-    scale: 1;
-    filter: blur(var(--orb-atmo-blur)) brightness(1);
-  }
-  50% {
-    scale: calc(1 + var(--orb-atmo-breathe));
-    filter: blur(var(--orb-atmo-blur))
-      brightness(calc(1 + var(--orb-atmo-breathe-glow)));
-  }
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -1211,30 +912,6 @@ body {
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid var(--surface-border);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
-}
-
-.chip {
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-border);
-  color: var(--ink-dim);
-  background: transparent;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
-}
-
-.chip:hover {
-  color: var(--ink);
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-.chip.is-active {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--brand) 22%, transparent);
-  border-color: color-mix(in srgb, var(--brand) 55%, transparent);
 }
 
 .kbd {
@@ -1449,16 +1126,6 @@ body {
   pointer-events: none;
 }
 
-.landing-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 22px;
-  pointer-events: auto;
-  padding: 0 20px;
-  margin-top: -6vh;
-}
-
 /* Keep the landing wordmark crisp and legible on the black canvas. */
 .landing-wordmark {
   font-family: var(--font-bruno-ace);
@@ -1468,54 +1135,6 @@ body {
   text-indent: 0.34em;
   line-height: 1;
   color: #fff;
-}
-
-/* Ping-pong rather than a one-way loop: seamless at any --wordmark-spread. */
-@keyframes wordmark-flow {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-@keyframes wordmark-shimmer {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 var(--wordmark-glow) var(--wordmark-glow-color))
-      hue-rotate(0deg) saturate(var(--wordmark-saturation));
-  }
-  50% {
-    filter: drop-shadow(
-        0 0 calc(var(--wordmark-glow) * var(--wordmark-glow-pulse))
-          var(--wordmark-glow-color)
-      )
-      hue-rotate(var(--wordmark-hue-drift)) saturate(var(--wordmark-saturation));
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .landing-wordmark {
-    animation: none;
-    filter: drop-shadow(0 0 var(--wordmark-glow) var(--wordmark-glow-color));
-  }
-}
-
-.landing-tagline {
-  max-width: 430px;
-  text-align: center;
-  font-size: 14.5px;
-  line-height: 1.6;
-  color: var(--ink-dim);
-}
-
-.landing-examples {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
 }
 
 /* -------------------------------------------------------------- nav rail */
@@ -1845,39 +1464,6 @@ body {
 
 /* -------------------------------------------------------------- orb menu */
 
-.orb-menu {
-  width: 250px;
-  border-radius: 16px;
-  padding: 8px;
-  transform-origin: left center;
-}
-
-.orb-menu.glass {
-  background: rgba(11, 11, 11, 0.85);
-  box-shadow: none;
-}
-
-.menu-header {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 8px 10px 10px;
-  border-bottom: 1px solid var(--surface-border);
-  margin-bottom: 6px;
-}
-
-.menu-title {
-  font-size: 14px;
-  font-weight: 650;
-}
-
-.menu-reason {
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--ink-dim);
-  white-space: normal;
-}
-
 .menu-item {
   display: flex;
   align-items: center;
@@ -1905,66 +1491,6 @@ body {
 
 .menu-item.is-danger {
   color: #ff8f9d;
-}
-
-.menu-icon {
-  display: inline-flex;
-  width: 16px;
-  color: color-mix(in srgb, var(--brand) 80%, white 20%);
-}
-
-.menu-item.is-danger .menu-icon {
-  color: #ff8f9d;
-}
-
-.menu-busy {
-  margin-left: auto;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.15);
-  border-top-color: var(--brand);
-  animation: spin 0.8s linear infinite;
-}
-
-.menu-links {
-  padding: 8px 10px 6px;
-  border-top: 1px solid var(--surface-border);
-  margin-top: 6px;
-}
-
-.menu-links-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  margin-bottom: 7px;
-}
-
-.menu-links-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.menu-links-row a {
-  font-size: 11.5px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--surface-border);
-  color: var(--ink-dim);
-  text-decoration: none;
-  transition: all 0.15s ease;
-}
-
-.menu-links-row a:hover {
-  color: var(--ink);
-  border-color: color-mix(in srgb, var(--brand) 60%, transparent);
-  background: color-mix(in srgb, var(--brand) 14%, transparent);
 }
 
 /* ----------------------------------------------------------------- toast */
@@ -2100,11 +1626,6 @@ button:active:not(:disabled) {
   line-height: 1.45;
 }
 
-.bridge-cancel {
-  min-width: 44px;
-  min-height: 28px;
-}
-
 .bridge-request-status:empty {
   display: none;
 }
@@ -2146,15 +1667,6 @@ button:active:not(:disabled) {
 
 .bridge-primary:hover {
   background: color-mix(in srgb, var(--brand) 32%, transparent);
-}
-
-.bridge-section-title {
-  padding-inline: 4px;
-  color: var(--ink-dim);
-  font-size: 10.5px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .bridge-row {
@@ -2260,19 +1772,6 @@ button.bridge-row {
   color: #ff8f9d;
 }
 
-.bridge-name-input {
-  min-width: 0;
-  flex: 1;
-  height: 34px;
-  margin: 4px 7px;
-  padding: 0 9px;
-  border: 1px solid color-mix(in srgb, var(--brand) 55%, transparent);
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.22);
-  color: var(--ink);
-  font-size: 12.5px;
-}
-
 .bridge-empty {
   display: flex;
   flex-direction: column;
@@ -2295,8 +1794,7 @@ button.bridge-row {
   padding-inline: 4px;
 }
 
-.bridge-paths,
-.bridge-relations {
+.bridge-paths {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2318,52 +1816,6 @@ button.bridge-row {
   font-weight: 650;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-}
-
-.bridge-relation {
-  position: relative;
-  padding-inline-start: 13px;
-}
-
-.bridge-relation::before {
-  content: "";
-  position: absolute;
-  inset-block: 4px;
-  inset-inline-start: 0;
-  width: 2px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--brand) 52%, transparent);
-}
-
-.bridge-relation-title {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: 11.5px;
-  font-weight: 600;
-}
-
-.bridge-relation-kind,
-.bridge-evidence {
-  display: inline-flex;
-  margin-top: 4px;
-  color: var(--ink-dim);
-  font-size: 9.5px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.bridge-evidence {
-  margin-inline-start: 7px;
-  color: var(--color-neutral-400);
-}
-
-.bridge-relation p {
-  margin-top: 4px;
-  color: var(--ink-dim);
-  font-size: 11px;
-  line-height: 1.45;
 }
 
 .orb.is-bridge-node:not(.is-dimmed) .orb-atmosphere {
@@ -2569,51 +2021,14 @@ button.bridge-row {
   background: linear-gradient(color-mix(in srgb, var(--color-neutral-950) 0.0%, transparent), color-mix(in srgb, var(--color-neutral-950) 90.98%, transparent) 35%, var(--color-neutral-950));
   pointer-events: none;
 }
-.discovery-search {
-  display: flex;
-  align-items: center;
-  width: min(100%, 390px);
-  gap: 12px;
-  padding: 0 16px;
-  border-radius: 99px;
-  background: color-mix(in srgb, var(--color-neutral-900) 91.76%, transparent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-neutral-300) 18.82%, transparent), 0 8px 30px #0003;
-  color: var(--color-neutral-400);
-  pointer-events: auto;
-}
-.discovery-search:focus-within { box-shadow: 0 0 0 2px var(--color-neutral-300); }
-.discovery-search input { width: 100%; min-width: 0; height: 46px; outline: none; background: none; color: var(--ink); font-size: 14px; }
-.discovery-search input::placeholder { color: var(--color-neutral-400); }
-.discovery-search input::-webkit-search-cancel-button { display: none; }
-.discovery-search button { flex-shrink: 0; width: 32px; height: 36px; font-size: 22px; cursor: pointer; border-radius: 50%; }
-.discovery-action { pointer-events: auto; min-height: 32px; padding: 4px; border-radius: 4px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .discovery-status { color: var(--color-neutral-300); font-size: 12px; text-align: center; max-width: 420px; }
 .discovery-status:not(:empty) { margin-bottom: 12px; }
-.discovery-results {
-  position: absolute;
-  inset: 160px 0 140px;
-  background: color-mix(in srgb, var(--color-neutral-900) 96.08%, transparent);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 24px;
-  text-align: center;
-}
-.discovery-result-grid { width: min(100%, 800px); margin: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 20px; justify-items: center; }
-.discovery-results > p { margin-top: 24px; font-size: 14px; color: var(--color-neutral-300); }
-.discovery-chosen { position: fixed; z-index: 2; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
-.discovery.is-entering .discovery-surface,
-.discovery.is-entering .discovery-results { opacity: 0; pointer-events: none; }
-.discovery.is-entering .discovery-header { opacity: 0.2; }
 @media (max-width: 600px) {
   .discovery-header { padding-top: 24px; padding-bottom: 45px; background: linear-gradient(var(--color-neutral-950) 15%, color-mix(in srgb, var(--color-neutral-950) 93.33%, transparent) 65%, transparent); }
   .discovery-header p { max-width: 220px; margin-inline: auto; line-height: 1.5; }
   .discovery-artist { width: 145px; gap: 10px; }
   .discovery-name { font-size: 11px; }
   .discovery-footer { padding-inline: 12px; }
-  .discovery-search input { font-size: 16px; }
-  .discovery-results { inset-block: 140px 155px; padding: 16px 6px; }
-  .discovery-result-grid { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 20px 0; }
-  .discovery-results .discovery-artist { width: 120px; --artist-size: 88px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .discovery *, .discovery *::after { transition: none; }
@@ -2635,38 +2050,18 @@ button.bridge-row {
 .search-result-enter { opacity: 0; color: var(--ink-dim); }
 .search-result.is-active .search-result-enter { opacity: 1; }
 .search-key-hint { display: flex; justify-content: space-between; padding: 10px 9px 4px; font-size: 10px; color: var(--ink-dim); border-top: 1px solid #ffffff0d; margin-top: 5px; }
-.search-updating, .discovery-result-grid.is-updating { opacity: 0.45; pointer-events: none; }
+.search-updating { opacity: 0.45; pointer-events: none; }
 .search-retry { margin: 8px; min-height: 36px; padding: 0 12px; border-radius: 8px; background: #ffffff12; color: var(--ink); cursor: pointer; }
 .search-skeleton { display: flex; gap: 11px; align-items: center; padding: 10px 9px; }
 .search-skeleton i { width: 36px; height: 36px; border-radius: 50%; background: #ffffff0d; }
 .search-skeleton span { width: 55%; height: 12px; border-radius: 4px; background: #ffffff0d; }
-.discovery-results { inset: 150px 0 135px; background: #0a0a0ae8; backdrop-filter: blur(18px); padding: 24px max(24px, calc((100% - 800px) / 2)); }
-.discovery-results-heading { display: flex; justify-content: space-between; gap: 20px; max-width: 800px; margin: 0 auto 24px; color: var(--color-neutral-400); font-size: 12px; text-align: left; }
-.discovery-results-heading > span:last-child { white-space: nowrap; }
-.discovery-result-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.discovery-results .discovery-artist { width: 100%; min-width: 0; padding: 16px 8px; border-radius: 16px; --artist-size: 104px; }
-.discovery-results .discovery-artist:hover, .discovery-results .discovery-artist:focus-visible { background: #ffffff08; }
-.discovery-results .discovery-artist:disabled { cursor: default; }
-.discovery-results .discovery-name { max-width: 100%; overflow-wrap: anywhere; }
-.discovery-result-skeleton { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px 8px; }
-.discovery-result-skeleton > span { width: 104px; height: 104px; border-radius: 50%; background: #ffffff0d; }
-.discovery-result-skeleton > i { width: 70px; height: 12px; border-radius: 4px; background: #ffffff0d; }
-.discovery-search-message { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 40px auto; max-width: 360px; color: var(--color-neutral-300); overflow-wrap: anywhere; }
-.discovery-search-message > span { color: var(--color-neutral-400); font-size: 13px; }
-.discovery-action { min-height: 44px; padding: 8px 16px; }
-.discovery-search button { min-width: 36px; min-height: 40px; }
 @media (max-width: 600px) {
-  .discovery-results { inset-block: 140px 145px; padding: 18px 12px; }
-  .discovery-results-heading { font-size: 11px; margin-bottom: 12px; }
-  .discovery-result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
-  .discovery-results .discovery-artist { --artist-size: 88px; }
-  .discovery-result-skeleton > span { width: 88px; height: 88px; }
   .artist-search .search-field { min-height: 44px; }
   .artist-search .search-field input { font-size: 16px; }
   .search-clear { width: 36px; height: 36px; }
 }
 /* The field owns the focus ring; avoid a second rectangle around its text. */
-.artist-search input:focus-visible, .discovery-search input:focus-visible { outline: none; }
+.artist-search input:focus-visible { outline: none; }
 .nav-flyout-body:has(.artist-search) { scrollbar-width: thin; scrollbar-color: #ffffff24 transparent; }
 @media (forced-colors: active) {
   .artist-search .search-field:focus-within, .discovery-search:focus-within { outline: 2px solid Highlight; }

@@ -10,7 +10,15 @@ export function loadMitosisImage(source: string): Promise<HTMLImageElement> {
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.crossOrigin = "anonymous";
-    image.onload = () => resolve(image);
+    image.decoding = "async";
+    image.onload = () => {
+      // Decode off the main thread before drawImage() touches the bitmap.
+      if (typeof image.decode === "function") {
+        void image.decode().catch(() => undefined).then(() => resolve(image));
+      } else {
+        resolve(image);
+      }
+    };
     image.onerror = () => reject(new Error(`Unable to load orb image: ${source}`));
     image.src = source;
   });
@@ -18,7 +26,7 @@ export function loadMitosisImage(source: string): Promise<HTMLImageElement> {
   return promise;
 }
 
-/** Warm the exact textures the shared surface needs before its short timeline. */
+/** Warm and decode the exact textures the shared surface needs before its short timeline. */
 export async function preloadMitosisImages(sources: string[]): Promise<void> {
   const settled = Promise.allSettled([...new Set(sources)].map(loadMitosisImage));
   const budget = new Promise<void>((resolve) => {

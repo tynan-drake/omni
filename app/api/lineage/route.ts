@@ -88,10 +88,13 @@ export async function GET(req: NextRequest) {
   const wantCurated = claudeAvailable();
   const cacheKey = (source: string) => `lineage-${seedId}-${direction}-${source}`;
 
+  const CACHE_HEADERS = {
+    "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+  };
   const cached = await cacheGet<LineageResult>(
     cacheKey(wantCurated ? "curated" : "similarity")
   );
-  if (cached) return NextResponse.json(cached);
+  if (cached) return NextResponse.json(cached, { headers: CACHE_HEADERS });
 
   try {
     let result: LineageResult;
@@ -122,7 +125,7 @@ export async function GET(req: NextRequest) {
     }
 
     if (result.entries.length) await cacheSet(cacheKey(result.source), result);
-    return NextResponse.json(result);
+    return NextResponse.json(result, { headers: CACHE_HEADERS });
   } catch (err) {
     console.error("[/api/lineage]", err);
     return NextResponse.json({ error: "lineage lookup failed" }, { status: 502 });

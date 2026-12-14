@@ -6,6 +6,10 @@ import { getArtistBiography } from "@/lib/wikipedia";
 import { hasFreshGenres } from "@/lib/artist-details-cache";
 import type { ArtistDetails } from "@/lib/types";
 
+const CACHE_HEADERS = {
+  "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+};
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -18,7 +22,9 @@ export async function GET(
 
   const cacheKey = `artist-v3-${id}`;
   const cached = await cacheGet<ArtistDetails>(cacheKey);
-  if (cached && hasFreshGenres(cached)) return NextResponse.json(cached);
+  if (cached && hasFreshGenres(cached)) {
+    return NextResponse.json(cached, { headers: CACHE_HEADERS });
+  }
   if (cached) {
     const biography = await getArtistBiography(cached.name);
     const refreshed = {
@@ -27,17 +33,17 @@ export async function GET(
       genresCheckedAt: Date.now(),
     };
     await cacheSet(cacheKey, refreshed);
-    return NextResponse.json(refreshed);
+    return NextResponse.json(refreshed, { headers: CACHE_HEADERS });
   }
 
   try {
     const artist = await getArtist(id);
-    const [tracks, startYear, biography] = await Promise.all([
+    const [tracks, startYear, biography, accent] = await Promise.all([
       getTopTracks(id, 5),
       getCareerStartYear(id),
       getArtistBiography(artist.name),
+      getAccentColor(id, artist.name, artist.picture),
     ]);
-    const accent = await getAccentColor(id, artist.name, artist.picture);
     const details: ArtistDetails = {
       ...artist,
       accent,
@@ -50,7 +56,7 @@ export async function GET(
       bioSource: biography?.source ?? null,
     };
     await cacheSet(cacheKey, details);
-    return NextResponse.json(details);
+    return NextResponse.json(details, { headers: CACHE_HEADERS });
   } catch (err) {
     console.error(`[/api/artist/${id}]`, err);
     return NextResponse.json({ error: "artist lookup failed" }, { status: 502 });

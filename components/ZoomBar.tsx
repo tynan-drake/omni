@@ -84,7 +84,6 @@ export default function ZoomBar() {
         const ui = useUi.getState();
         ui.closeAll();
         ui.setCanvasTool("pan");
-        ui.clearFilters();
         useUi.setState({ splitFormation: null, expanding: {} });
         useGraph.getState().reset();
         ui.showToast("Canvas cleared");
